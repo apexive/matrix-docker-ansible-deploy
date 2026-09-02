@@ -26,24 +26,24 @@ Note that **not all components support self-building yet**.
 
 Possibly outdated list of roles where self-building the Docker image is currently possible:
 - `matrix-synapse`
-- `matrix-synapse-admin`
+- `matrix-ketesa`
 - `matrix-client-element`
-- `matrix-client-hydrogen`
-- `matrix-client-cinny`
-- `matrix-registration`
-- `matrix-coturn`
+- `hydrogen`
+- `cinny`
+- `sable`
+- `coturn`
 - `matrix-corporal`
-- `matrix-dimension`
-- `matrix-ma1sd`
 - `exim-relay`
 - `matrix-bridge-hookshot`
 - `matrix-bridge-appservice-irc`
-- `matrix-bridge-appservice-slack`
 - `matrix-bridge-beeper-linkedin`
+- `matrix-bridge-beeper-line`
 - `matrix-bridge-mautrix-googlechat`
 - `matrix-bridge-mautrix-telegram`
 - `matrix-bridge-mautrix-signal`
 - `matrix-bridge-mautrix-gmessages`
+- `matrix-bridge-mautrix-gvoice`
+- `matrix-bridge-mautrix-linkedin`
 - `matrix-bridge-mautrix-whatsapp`
 - `matrix-bridge-mx-puppet-steam`
 - `matrix-bot-mjolnir`

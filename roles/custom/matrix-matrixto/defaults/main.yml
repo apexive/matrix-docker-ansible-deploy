@@ -97,6 +97,12 @@ matrix_matrixto_container_labels_traefik_additional_response_headers_auto: |
   }}
 matrix_matrixto_container_labels_traefik_additional_response_headers_custom: {}
 
+# Controls whether a `com.centurylinklabs.watchtower.enable=false` label will be attached to the container.
+# The label tells [Watchtower](https://containrrr.dev/watchtower/) (if in use) to skip this container.
+# The container image for this service is built locally (from source), so Watchtower cannot update it
+# and merely produces "digest retrieval failed" errors when it tries.
+matrix_matrixto_container_labels_watchtower_skip_enabled: true
+
 # matrix_matrixto_container_labels_additional_labels contains a multiline string with additional labels to add to the container label file.
 # See `../templates/labels.j2` for details.
 #
@@ -170,3 +176,13 @@ matrix_matrixto_systemd_wanted_services_list_custom: []
 
 # Additional environment variables.
 matrix_matrixto_environment_variables_additional_variables: ""
+
+# matrix_matrixto_restart_necessary controls whether the service
+# will be restarted (when true) or merely started (when false) by the
+# systemd service manager role (when conditional restart is enabled).
+#
+# This value is automatically computed during installation based on whether
+# any configuration files, the systemd service file, or the container image changed.
+# The default of `false` means "no restart needed" — appropriate when the role's
+# installation tasks haven't run (e.g., due to --tags skipping them).
+matrix_matrixto_restart_necessary: false
