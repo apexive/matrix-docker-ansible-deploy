@@ -12,8 +12,7 @@ Wants={{ service }}
 [Service]
 Type=simple
 Environment="HOME={{ devture_systemd_docker_base_systemd_unit_home_path }}"
-ExecStartPre=-{{ devture_systemd_docker_base_host_command_sh }} -c '{{ devture_systemd_docker_base_host_command_docker }} stop -t {{ devture_systemd_docker_base_container_stop_grace_time_seconds }} matrix-tuwunel 2>/dev/null || true'
-ExecStartPre=-{{ devture_systemd_docker_base_host_command_sh }} -c '{{ devture_systemd_docker_base_host_command_docker }} rm matrix-tuwunel 2>/dev/null || true'
+ExecStartPre={{ devture_systemd_docker_base_host_command_sh }} -c '{{ matrix_tuwunel_container_cleanup_command | trim | replace("\n", " ") }}'
 
 ExecStartPre={{ devture_systemd_docker_base_host_command_docker }} create \
 			--rm \
@@ -29,6 +28,9 @@ ExecStartPre={{ devture_systemd_docker_base_host_command_docker }} create \
 			--label-file={{ matrix_tuwunel_base_path }}/labels \
 			--mount type=bind,src={{ matrix_tuwunel_data_path }},dst=/var/lib/tuwunel \
 			--mount type=bind,src={{ matrix_tuwunel_config_path }},dst=/etc/tuwunel,ro \
+			{% if matrix_tuwunel_livekit_appservice_registration_path | length > 0 %}
+			--mount type=bind,src={{ matrix_tuwunel_livekit_appservice_registration_path }},dst=/run/tuwunel-appservices/livekit-jwt-service.yaml,ro \
+			{% endif %}
 			{% for arg in matrix_tuwunel_container_extra_arguments %}
 			{{ arg }} \
 			{% endfor %}

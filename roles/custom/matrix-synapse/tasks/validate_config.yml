@@ -87,6 +87,7 @@
     - {'old': 'matrix_synapse_experimental_features_msc4133_enabled', 'new': '<removed - this feature is enabled by default now>'}
 
     - {'old': 'matrix_synapse_experimental_features_msc3266_enabled', 'new': '<removed - MSC3266 support was stabilized in Synapse v1.153.0 and the room summary API is now always enabled>'}
+    - {'old': 'matrix_synapse_experimental_features_msc4222_enabled', 'new': '<removed - state_after sync support is always enabled since Synapse v1.164.0; remove this variable from vars.yml>'}
     - {'old': 'matrix_synapse_experimental_features_msc4140_enabled', 'new': 'matrix_synapse_delayed_events_enabled'}
     - {'old': 'matrix_synapse_experimental_features_msc4429_enabled', 'new': '<removed - Synapse does not actually support MSC4429 in any released version, so this flag never had any effect>'}
 
@@ -166,6 +167,16 @@
       `matrix_synapse_reverse_proxy_companion_access_log_format` must be one of:
       {{ matrix_synapse_reverse_proxy_companion_access_log_format_presets.keys() | sort | join(', ') }}
   when: "matrix_synapse_reverse_proxy_companion_access_log_format not in matrix_synapse_reverse_proxy_companion_access_log_format_presets"
+
+- name: Fail if shared-room profile restrictions are enabled without profile authentication
+  ansible.builtin.fail:
+    msg: >-
+      `matrix_synapse_limit_profile_requests_to_users_who_share_rooms: true` requires
+      `matrix_synapse_require_auth_for_profile_requests: true`. Synapse 1.163 and newer refuse
+      to start with this combination. Enable profile authentication to enforce the shared-room
+      restriction, or disable the shared-room restriction to preserve the previous unrestricted
+      profile lookup behavior.
+  when: matrix_synapse_limit_profile_requests_to_users_who_share_rooms | bool and not matrix_synapse_require_auth_for_profile_requests | bool
 
 - name: Fail when mixing generic workers with new specialized workers
   ansible.builtin.fail:

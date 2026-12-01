@@ -16,7 +16,7 @@ matrix_synapse_enabled: true
 matrix_synapse_github_org_and_repo: element-hq/synapse
 
 # renovate: datasource=docker depName=ghcr.io/element-hq/synapse
-matrix_synapse_version: v1.159.0
+matrix_synapse_version: v1.166.0
 
 matrix_synapse_username: ''
 matrix_synapse_uid: ''
@@ -134,6 +134,18 @@ matrix_synapse_ext_s3_storage_provider_container_arguments: []
 # The default of `false` means "no restart needed" — appropriate when the role's
 # installation tasks haven't run (e.g., due to --tags skipping them).
 matrix_synapse_s3_storage_provider_restart_necessary: false
+
+# matrix_synapse_restart_necessary controls whether Synapse and its workers
+# will be restarted (when true) or merely started (when false) by the
+# systemd service manager role (when conditional restart is enabled).
+#
+# This value is automatically computed during installation based on whether
+# the Synapse or worker configuration, support files, systemd service files,
+# container image or extension modules changed.
+# The playbook also restarts Synapse when an appservice registration file it mounts changes.
+# The default of `false` means "no restart needed" — appropriate when the role's
+# installation tasks haven't run (e.g., due to --tags skipping them).
+matrix_synapse_restart_necessary: false
 
 matrix_synapse_container_client_api_port: 8008
 
@@ -356,6 +368,34 @@ matrix_synapse_container_extra_arguments_auto: []
 # If you'd like to inject your own arguments, see `matrix_synapse_container_extra_arguments`.
 matrix_synapse_container_arguments: "{{ matrix_synapse_container_extra_arguments + matrix_synapse_container_extra_arguments_auto }}"
 
+# Controls how long the pre-start cleanup should wait for stale container-name release
+# before failing startup explicitly.
+matrix_synapse_container_cleanup_timeout_seconds: "{{ devture_systemd_docker_base_container_cleanup_timeout_seconds }}"
+
+# Controls the delay between pre-start cleanup retries.
+matrix_synapse_container_cleanup_retry_delay_seconds: "{{ devture_systemd_docker_base_container_cleanup_retry_delay_seconds }}"
+
+# Shell command used in the systemd pre-start phase to deterministically remove a stale
+# container and wait until Docker releases its name.
+matrix_synapse_container_cleanup_command: |
+  i=0;
+  while [ "$i" -lt {{ matrix_synapse_container_cleanup_timeout_seconds }} ]; do
+  {{ devture_systemd_docker_base_host_command_docker }} stop -t {{ devture_systemd_docker_base_container_stop_grace_time_seconds }} matrix-synapse >/dev/null 2>&1 || true;
+  {{ devture_systemd_docker_base_host_command_docker }} rm -f matrix-synapse >/dev/null 2>&1 || true;
+  if {{ devture_systemd_docker_base_host_command_docker }} container inspect matrix-synapse >/dev/null 2>&1; then
+  i=$((i + 1));
+  sleep {{ matrix_synapse_container_cleanup_retry_delay_seconds }};
+  continue;
+  fi;
+  if {{ devture_systemd_docker_base_host_command_docker }} info >/dev/null 2>&1; then
+  exit 0;
+  fi;
+  echo "Failed to query Docker daemon while cleaning up matrix-synapse" >&2;
+  exit 1;
+  done;
+  echo "Failed to remove stale container matrix-synapse after {{ matrix_synapse_container_cleanup_timeout_seconds }} attempts" >&2;
+  exit 1
+
 # matrix_synapse_container_master_extra_arguments contains arguments specific to the master process whereas
 # matrix_synapse_container_arguments contains arguments the apply to all Synapse containers (master and worker).
 matrix_synapse_container_master_extra_arguments: []
@@ -371,6 +411,34 @@ matrix_synapse_systemd_wanted_services_list: "{{ matrix_synapse_systemd_wanted_s
 matrix_synapse_systemd_wanted_services_list_default: []
 matrix_synapse_systemd_wanted_services_list_auto: []
 matrix_synapse_systemd_wanted_services_list_custom: []
+
+# Controls how long the pre-start cleanup should wait for stale container-name release
+# before failing startup explicitly.
+matrix_synapse_goofys_container_cleanup_timeout_seconds: "{{ devture_systemd_docker_base_container_cleanup_timeout_seconds }}"
+
+# Controls the delay between pre-start cleanup retries.
+matrix_synapse_goofys_container_cleanup_retry_delay_seconds: "{{ devture_systemd_docker_base_container_cleanup_retry_delay_seconds }}"
+
+# Shell command used in the systemd pre-start phase to deterministically remove a stale
+# container and wait until Docker releases its name.
+matrix_synapse_goofys_container_cleanup_command: |
+  i=0;
+  while [ "$i" -lt {{ matrix_synapse_goofys_container_cleanup_timeout_seconds }} ]; do
+  {{ devture_systemd_docker_base_host_command_docker }} stop -t {{ devture_systemd_docker_base_container_stop_grace_time_seconds }} %n >/dev/null 2>&1 || true;
+  {{ devture_systemd_docker_base_host_command_docker }} rm -f %n >/dev/null 2>&1 || true;
+  if {{ devture_systemd_docker_base_host_command_docker }} container inspect %n >/dev/null 2>&1; then
+  i=$((i + 1));
+  sleep {{ matrix_synapse_goofys_container_cleanup_retry_delay_seconds }};
+  continue;
+  fi;
+  if {{ devture_systemd_docker_base_host_command_docker }} info >/dev/null 2>&1; then
+  exit 0;
+  fi;
+  echo "Failed to query Docker daemon while cleaning up %n" >&2;
+  exit 1;
+  done;
+  echo "Failed to remove stale container %n after {{ matrix_synapse_goofys_container_cleanup_timeout_seconds }} attempts" >&2;
+  exit 1
 
 # List of systemd services that matrix-goofys.service depends on
 matrix_synapse_goofys_systemd_required_services_list: "{{ matrix_synapse_goofys_systemd_required_services_list_default + matrix_synapse_goofys_systemd_required_services_list_auto + matrix_synapse_goofys_systemd_required_services_list_custom }}"
@@ -623,6 +691,7 @@ matrix_synapse_require_auth_for_profile_requests: false
 # to retrieve their profile information. Only checked on Client-Server
 # requests. Profile requests from other servers should be checked by the
 # requesting server. Defaults to 'false'.
+# Requires matrix_synapse_require_auth_for_profile_requests to be enabled.
 matrix_synapse_limit_profile_requests_to_users_who_share_rooms: false
 
 # Set to false to prevent a user's profile data from being retrieved and
@@ -1009,6 +1078,35 @@ matrix_synapse_workers_presets:
 # It takes "*" to signify "bind on all interfaces" ("0.0.0.0" is IPv4-only).
 matrix_synapse_workers_container_host_bind_address: ''
 
+# Controls how long the pre-start cleanup should wait for stale container-name release
+# before failing startup explicitly.
+matrix_synapse_worker_container_cleanup_timeout_seconds: "{{ devture_systemd_docker_base_container_cleanup_timeout_seconds }}"
+
+# Controls the delay between pre-start cleanup retries.
+matrix_synapse_worker_container_cleanup_retry_delay_seconds: "{{ devture_systemd_docker_base_container_cleanup_retry_delay_seconds }}"
+
+# Shell command used in the systemd pre-start phase to deterministically remove a stale
+# container and wait until Docker releases its name.
+# It is rendered once per worker, with `matrix_synapse_worker_container_name` set to that worker's container name.
+matrix_synapse_worker_container_cleanup_command: |
+  i=0;
+  while [ "$i" -lt {{ matrix_synapse_worker_container_cleanup_timeout_seconds }} ]; do
+  {{ devture_systemd_docker_base_host_command_docker }} stop -t {{ devture_systemd_docker_base_container_stop_grace_time_seconds }} {{ matrix_synapse_worker_container_name }} >/dev/null 2>&1 || true;
+  {{ devture_systemd_docker_base_host_command_docker }} rm -f {{ matrix_synapse_worker_container_name }} >/dev/null 2>&1 || true;
+  if {{ devture_systemd_docker_base_host_command_docker }} container inspect {{ matrix_synapse_worker_container_name }} >/dev/null 2>&1; then
+  i=$((i + 1));
+  sleep {{ matrix_synapse_worker_container_cleanup_retry_delay_seconds }};
+  continue;
+  fi;
+  if {{ devture_systemd_docker_base_host_command_docker }} info >/dev/null 2>&1; then
+  exit 0;
+  fi;
+  echo "Failed to query Docker daemon while cleaning up {{ matrix_synapse_worker_container_name }}" >&2;
+  exit 1;
+  done;
+  echo "Failed to remove stale container {{ matrix_synapse_worker_container_name }} after {{ matrix_synapse_worker_container_cleanup_timeout_seconds }} attempts" >&2;
+  exit 1
+
 # matrix_synapse_worker_container_labels_traefik_enabled controls whether labels to assist a Traefik reverse-proxy will be attached to Synapse worker containers.
 # See `../templates/worker-labels.j2` for details.
 #
@@ -1141,7 +1239,7 @@ matrix_synapse_workers_stream_writers: |
 matrix_synapse_workers_stream_writers_container_arguments: []
 
 # matrix_synapse_stream_writers populates the `stream_writers` Synapse configuration used when Synapse workers are in use (`matrix_synapse_workers_enabled`).
-# What you see below is an initial default value which will be adjusted at runtime based on the value of `matrix_synapse_workers_stream_writers`.
+# What you see below is an initial default value which will be adjusted at runtime based on the stream writer workers in `matrix_synapse_workers_enabled_list`.
 # Adjusting this value manually is generally not necessary.
 #
 # It's tempting to initialize this like this:
@@ -1191,8 +1289,23 @@ matrix_synapse_workers_media_repository_workers_container_arguments: []
 
 # matrix_synapse_enable_media_repo controls if the main Synapse process should serve media repository endpoints or if it should be left to media_repository workers (see `matrix_synapse_workers_media_repository_workers_count`).
 # This is enabled if workers are disabled, or if they are enabled, but there are no media repository workers.
+# It's also enabled if there are no `quarantined_media_changes` stream writer workers.
+# The main process then remains the writer for that stream, and Synapse requires the writer to be media-capable in order to serve the quarantine admin APIs.
+# This does not make the main process run the media repository's main background jobs, as those are assigned via `matrix_synapse_media_instance_running_background_jobs`.
+# Since `homeserver.yaml` is shared with workers, worker configuration files disable it again for the other workers in this case (see `worker.yaml.j2`).
 # Adjusting this value manually is generally not necessary.
-matrix_synapse_enable_media_repo: "{{ not matrix_synapse_ext_media_repo_enabled and (not matrix_synapse_workers_enabled or (matrix_synapse_workers_enabled_list | selectattr('type', 'equalto', 'media_repository') | list | length == 0)) }}"
+matrix_synapse_enable_media_repo: |-
+  {{
+    not matrix_synapse_ext_media_repo_enabled
+    and
+    (
+      not matrix_synapse_workers_enabled
+      or
+      (matrix_synapse_workers_enabled_list | selectattr('type', 'equalto', 'media_repository') | list | length == 0)
+      or
+      (matrix_synapse_workers_enabled_list | selectattr('type', 'equalto', 'stream_writer') | selectattr('stream_writer_stream', 'equalto', 'quarantined_media_changes') | list | length == 0)
+    )
+  }}
 
 # matrix_synapse_enable_local_media_storage controls whether the local on-disk media storage provider is enabled in Synapse.
 # When disabled, media is stored only in configured `media_storage_providers` and temporary files are used for processing (no local caching).
@@ -1457,7 +1570,8 @@ matrix_synapse_max_event_delay_duration: 24h
 
 # Controls whether to enable the MSC4143 experimental feature (RTC transports).
 #
-# This is used by MatrixRTC clients to discover the unstable RTC transports API.
+# This only gates the unstable RTC transports API, which older MatrixRTC clients use.
+# The stable API (`/_matrix/client/v1/rtc/transports`) is always served.
 #
 # This follows `matrix_synapse_matrix_rtc_transports`, because serving the RTC transports API without any transports configured
 # breaks MatrixRTC (Element Call) for clients which consult this API.
@@ -1468,15 +1582,28 @@ matrix_synapse_experimental_features_msc4143_enabled: "{{ matrix_synapse_matrix_
 
 # Controls the `matrix_rtc.transports` setting - the list of MatrixRTC transports advertised via the RTC transports API (MSC4143).
 #
-# The API serving this list is only enabled when `matrix_synapse_experimental_features_msc4143_enabled` is set to `true`.
-# Otherwise, this setting is parsed by Synapse, but remains unused.
+# The stable API always serves this list.
+# The unstable API serving it is only enabled when `matrix_synapse_experimental_features_msc4143_enabled` is set to `true`.
 matrix_synapse_matrix_rtc_transports: "{{ matrix_synapse_matrix_rtc_transports_default + matrix_synapse_matrix_rtc_transports_auto + matrix_synapse_matrix_rtc_transports_custom }}"
 
-# Holds the default MatrixRTC transports list, driven by `matrix_synapse_matrix_rtc_transports_livekit_url`.
+# Holds the default MatrixRTC transports list, driven by `matrix_synapse_matrix_rtc_transports_livekit_sfu_url` and `matrix_synapse_matrix_rtc_transports_livekit_url`.
+#
+# The stable `m.livekit` transport is advertised when an SFU URL is set.
+# The deprecated `livekit` transport is advertised for clients which don't support the stable one yet.
+# As recommended by upstream, it also carries the SFU URL, so that clients supporting it use the Client-Server API too.
+#
+# See: https://element-hq.github.io/synapse/latest/upgrade.html#stable-matrixrtc-transport-discovery
 matrix_synapse_matrix_rtc_transports_default: |-
   {{
     (
-      [{'type': 'livekit', 'livekit_service_url': matrix_synapse_matrix_rtc_transports_livekit_url}] if matrix_synapse_matrix_rtc_transports_livekit_url != '' else []
+      [{'type': 'm.livekit', 'url': matrix_synapse_matrix_rtc_transports_livekit_sfu_url}] if matrix_synapse_matrix_rtc_transports_livekit_sfu_url != '' else []
+    )
+    +
+    (
+      [
+        {'type': 'livekit', 'livekit_service_url': matrix_synapse_matrix_rtc_transports_livekit_url}
+        | combine({'url': matrix_synapse_matrix_rtc_transports_livekit_sfu_url} if matrix_synapse_matrix_rtc_transports_livekit_sfu_url != '' else {})
+      ] if matrix_synapse_matrix_rtc_transports_livekit_url != '' else []
     )
   }}
 
@@ -1489,18 +1616,36 @@ matrix_synapse_matrix_rtc_transports_auto: []
 # Holds additional MatrixRTC transports entries that you may wish to inject.
 matrix_synapse_matrix_rtc_transports_custom: []
 
-# Controls the MatrixRTC LiveKit URL auto-added to `matrix_synapse_matrix_rtc_transports`.
+# Controls the MatrixRTC LiveKit authorization service URL (`livekit_service_url`) auto-added to `matrix_synapse_matrix_rtc_transports`.
+#
+# Clients using the deprecated `livekit` transport talk to this service directly.
 #
 # This is set automatically if you are using the playbook's MatrixRTC stack.
 matrix_synapse_matrix_rtc_transports_livekit_url: ''
 
-# Controls whether to enable the MSC4222 experimental feature (adding `state_after` to sync v2).
+# Controls the WebSocket URL of the LiveKit SFU auto-added to `matrix_synapse_matrix_rtc_transports`.
 #
-# Allow clients to opt-in to a change of the sync v2 API that allows them to correctly track the state of the room.
-# This is required by Element Call to track room state reliably.
+# Setting this advertises the stable `m.livekit` transport.
+# Clients using it reach the LiveKit authorization service through this homeserver.
+# This requires the authorization service to be registered as an application service (see `matrix_synapse_app_service_config_files`),
+# as well as the MSC4502 and MSC4512 experimental features (see `matrix_synapse_experimental_features_msc4502_enabled` and `matrix_synapse_experimental_features_msc4512_enabled`).
 #
-# See https://github.com/matrix-org/matrix-spec-proposals/pull/4222
-matrix_synapse_experimental_features_msc4222_enabled: false
+# A playbook may set this automatically, based on the state of other services.
+matrix_synapse_matrix_rtc_transports_livekit_sfu_url: ''
+
+# Controls whether to enable the MSC4502 experimental feature (room membership lookups by application services).
+#
+# The LiveKit authorization service (lk-jwt-service) uses this to verify that MatrixRTC callers are joined to the room.
+#
+# See https://github.com/matrix-org/matrix-spec-proposals/pull/4502
+matrix_synapse_experimental_features_msc4502_enabled: false
+
+# Controls whether to enable the MSC4512 experimental feature (proxying Client-Server and Server-Server API requests to application services).
+#
+# The LiveKit authorization service (lk-jwt-service) uses this to serve the stable `m.livekit` MatrixRTC transport.
+#
+# See https://github.com/matrix-org/matrix-spec-proposals/pull/4512
+matrix_synapse_experimental_features_msc4512_enabled: false
 
 # Controls whether to enable the MSC4306 experimental feature ("thread subscriptions").
 #
@@ -1536,8 +1681,9 @@ matrix_synapse_experimental_features_default: |
       'msc3202_transaction_extensions': matrix_synapse_experimental_features_msc3202_transaction_extensions_enabled | bool,
       'msc4108_enabled': matrix_synapse_experimental_features_msc4108_enabled | bool,
       'msc4143_enabled': matrix_synapse_experimental_features_msc4143_enabled | bool,
-      'msc4222_enabled': matrix_synapse_experimental_features_msc4222_enabled | bool,
       'msc4306_enabled': matrix_synapse_experimental_features_msc4306_enabled | bool,
+      'msc4502_enabled': matrix_synapse_experimental_features_msc4502_enabled | bool,
+      'msc4512_enabled': matrix_synapse_experimental_features_msc4512_enabled | bool,
       'msc4354_enabled': matrix_synapse_experimental_features_msc4354_enabled | bool,
     }
     | dict2items
@@ -1610,7 +1756,7 @@ matrix_synapse_ext_spam_checker_synapse_simple_antispam_config_blocked_homeserve
 matrix_synapse_ext_spam_checker_mjolnir_antispam_enabled: false
 matrix_synapse_ext_spam_checker_mjolnir_antispam_git_repository_url: "https://github.com/matrix-org/mjolnir"
 # renovate: datasource=docker depName=matrixdotorg/mjolnir
-matrix_synapse_ext_spam_checker_mjolnir_antispam_git_version: "v1.12.1"
+matrix_synapse_ext_spam_checker_mjolnir_antispam_git_version: "v2.0.2"
 matrix_synapse_ext_spam_checker_mjolnir_antispam_config_block_invites: true
 # Flag messages sent by servers/users in the ban lists as spam. Currently
 # this means that spammy messages will appear as empty to users. Default
@@ -1930,7 +2076,7 @@ matrix_synapse_register_user_script_matrix_authentication_service_path: ""
 matrix_synapse_reverse_proxy_companion_enabled: "{{ matrix_synapse_enabled and matrix_synapse_workers_enabled }}"
 
 # renovate: datasource=docker depName=nginx
-matrix_synapse_reverse_proxy_companion_version: 1.31.4-alpine
+matrix_synapse_reverse_proxy_companion_version: 1.31.10-alpine
 
 matrix_synapse_reverse_proxy_companion_base_path: "{{ matrix_synapse_base_path }}/reverse-proxy-companion"
 matrix_synapse_reverse_proxy_companion_confd_path: "{{ matrix_synapse_reverse_proxy_companion_base_path }}/conf.d"
@@ -2067,6 +2213,34 @@ matrix_synapse_reverse_proxy_companion_container_extra_arguments_auto: []
 # You're not meant to override this variable.
 # If you'd like to inject your own arguments, see `matrix_synapse_reverse_proxy_companion_container_extra_arguments`.
 matrix_synapse_reverse_proxy_companion_container_arguments: "{{ matrix_synapse_reverse_proxy_companion_container_extra_arguments + matrix_synapse_reverse_proxy_companion_container_extra_arguments_auto }}"
+
+# Controls how long the pre-start cleanup should wait for stale container-name release
+# before failing startup explicitly.
+matrix_synapse_reverse_proxy_companion_container_cleanup_timeout_seconds: "{{ devture_systemd_docker_base_container_cleanup_timeout_seconds }}"
+
+# Controls the delay between pre-start cleanup retries.
+matrix_synapse_reverse_proxy_companion_container_cleanup_retry_delay_seconds: "{{ devture_systemd_docker_base_container_cleanup_retry_delay_seconds }}"
+
+# Shell command used in the systemd pre-start phase to deterministically remove a stale
+# container and wait until Docker releases its name.
+matrix_synapse_reverse_proxy_companion_container_cleanup_command: |
+  i=0;
+  while [ "$i" -lt {{ matrix_synapse_reverse_proxy_companion_container_cleanup_timeout_seconds }} ]; do
+  {{ devture_systemd_docker_base_host_command_docker }} stop -t {{ devture_systemd_docker_base_container_stop_grace_time_seconds }} matrix-synapse-reverse-proxy-companion >/dev/null 2>&1 || true;
+  {{ devture_systemd_docker_base_host_command_docker }} rm -f matrix-synapse-reverse-proxy-companion >/dev/null 2>&1 || true;
+  if {{ devture_systemd_docker_base_host_command_docker }} container inspect matrix-synapse-reverse-proxy-companion >/dev/null 2>&1; then
+  i=$((i + 1));
+  sleep {{ matrix_synapse_reverse_proxy_companion_container_cleanup_retry_delay_seconds }};
+  continue;
+  fi;
+  if {{ devture_systemd_docker_base_host_command_docker }} info >/dev/null 2>&1; then
+  exit 0;
+  fi;
+  echo "Failed to query Docker daemon while cleaning up matrix-synapse-reverse-proxy-companion" >&2;
+  exit 1;
+  done;
+  echo "Failed to remove stale container matrix-synapse-reverse-proxy-companion after {{ matrix_synapse_reverse_proxy_companion_container_cleanup_timeout_seconds }} attempts" >&2;
+  exit 1
 
 # The amount of worker processes and connections
 # Consider increasing these when you are expecting high amounts of traffic

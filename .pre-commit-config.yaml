@@ -19,12 +19,12 @@ repos:
     hooks:
       - id: codespell
         args: ["--skip=*.po,*.pot,i18n/"]
-  - repo: https://github.com/fsfe/reuse-tool  # https://reuse.software/dev/#pre-commit-hook
-    rev: v6.2.0
+  - repo: https://codeberg.org/fsfe/reuse-tool  # https://reuse.software/dev/#pre-commit-hook
+    rev: v6.3.0
     hooks:
       - id: reuse
   - repo: https://github.com/ansible/ansible-lint
-    rev: v26.8.0
+    rev: v26.11.1
     hooks:
       - id: ansible-lint
         files: '^roles/custom/'
@@ -32,6 +32,21 @@ repos:
         pass_filenames: false
   - repo: local
     hooks:
+      - id: check-group-vars-jinja
+        name: Check the Jinja syntax in group_vars
+        entry: bin/check-group-vars-jinja.py
+        language: python
+        additional_dependencies: ['jinja2==3.1.6', 'pyyaml==6.0.4']
+        files: '^(group_vars/(matrix_servers|jitsi_jvb_servers)|bin/check-group-vars-jinja\.py|\.pre-commit-config\.yaml)$'
+        args: ['group_vars/matrix_servers', 'group_vars/jitsi_jvb_servers']
+        pass_filenames: false
+      - id: check-install-service-names
+        name: Check that custom roles' install tags have a matching service group
+        entry: bin/check-install-service-names.py
+        language: python
+        additional_dependencies: ['pyyaml==6.0.4']
+        files: '^(group_vars/matrix_servers|roles/custom/[^/]+/tasks/.+\.yml|bin/check-install-service-names\.py|\.pre-commit-config\.yaml)$'
+        pass_filenames: false
       - id: check-examples-vars-migration-version
         name: Check examples/vars.yml migration version matches expected
         entry: bin/check-examples-vars-migration-version.sh
@@ -43,4 +58,10 @@ repos:
         entry: bin/check-molecule-automerge-list.py
         language: script
         files: '(\.github/renovate\.json|bin/check-molecule-automerge-list\.py|roles/custom/[^/]+/molecule/default/molecule\.yml)'
+        pass_filenames: false
+      - id: test-molecule-select-roles
+        name: Test Molecule scenario selection
+        entry: python3 bin/test-molecule-select-roles.py
+        language: system
+        files: '(\.github/workflows/molecule\.yml|bin/(test-)?molecule-select-roles\.py)'
         pass_filenames: false

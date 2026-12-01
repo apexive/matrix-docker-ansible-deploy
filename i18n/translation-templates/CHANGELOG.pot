@@ -3662,7 +3662,7 @@ msgid "**native Traefik support** has been added"
 msgstr ""
 
 #: ../../../CHANGELOG.md:2016
-msgid "**support for hosting under a subpath** has been added, although it suffers from a few minor issues listed [here](https://github.com/mother-of-all-self-hosting/mash-playbook/blob/main/docs/services/jitsi.md#url)"
+msgid "**support for hosting under a subpath** has been added, although it suffers from a few minor issues listed [here](https://github.com/mother-of-all-self-hosting/mash-playbook/blob/main/components/jitsi/README.md#usage)"
 msgstr ""
 
 #: ../../../CHANGELOG.md:2018
@@ -5892,7 +5892,7 @@ msgid "Sygnal push gateway support"
 msgstr ""
 
 #: ../../../CHANGELOG.md:3201
-msgid "The playbook can now install the [Sygnal](https://github.com/matrix-org/sygnal) push gateway for you."
+msgid "The playbook can now install the [Sygnal](https://github.com/element-hq/sygnal) push gateway for you."
 msgstr ""
 
 #: ../../../CHANGELOG.md:3203

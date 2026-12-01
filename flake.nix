@@ -3,7 +3,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-utils.url = "github:numtide/flake-utils";
     agru-src = {
-      url = "github:etkecc/agru";
+      url = "github:etkecc/agru/v0.3.0";
       flake = false;
     };
   };
@@ -20,9 +20,9 @@
         pkgs = import nixpkgs {
           inherit system;
         };
-        agru = pkgs.buildGo125Module {
+        agru = pkgs.buildGo126Module {
           pname = "agru";
-          version = "0.2.1";
+          version = "0.3.0";
           src = agru-src;
           vendorHash = null;
         };
